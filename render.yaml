@@ -6,7 +6,7 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /api/v1/health
-    autoDeploy: false # deploys are triggered by CI (deploy job) after all checks pass
+    autoDeployTrigger: checksPass # deploy main only after GitHub Actions checks pass
     envVars:
       - key: PORT
         value: "8000"
