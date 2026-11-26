@@ -1,13 +1,53 @@
-name: Server contracts, tests and container
+# CampusMeet-Server CI (Lab 8): quality gate → tests → container build → optional deploy.
+# The image is built only after static analysis AND tests pass.
+name: Server CI
 on:
   push:
-    branches: [main, develop, production, development, lab7]
+    branches: [main, develop, lab8]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  quality:
+    name: Code quality (Ruff, Flake8, Semgrep, SonarCloud*)
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt semgrep pip-audit
+      - name: Ruff
+        run: ruff check campusmeet scripts tests
+      - name: Flake8
+        run: flake8 --max-line-length=160 campusmeet/app.py campusmeet/auth.py campusmeet/assistant.py campusmeet/crypto.py campusmeet/schemas.py campusmeet/services.py tests/test_lab7.py tests/test_lab8.py
+      - name: Semgrep SAST (blocking)
+        run: semgrep scan --config p/default --metrics=off --error --exclude .venv
+      - name: Dependency audit (pip-audit)
+        run: pip-audit -r requirements.txt --strict
+      - name: SonarCloud quality gate (runs when SONAR_TOKEN is configured)
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >-
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
+            -Dsonar.qualitygate.wait=true
+
   test:
+    name: Tests, contracts, MCP, PostgreSQL schema
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -18,51 +58,82 @@ jobs:
           POSTGRES_PASSWORD: test-only
         ports: ["5432:5432"]
         options: --health-cmd="pg_isready -U campusmeet" --health-interval=5s --health-timeout=5s --health-retries=10
+    env:
+      CAMPUSMEET_JWT_SECRET: ci-only-jwt-secret-0123456789abcdef
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
       - run: pip install -r requirements-dev.txt
-      - run: ruff check campusmeet scripts tests
-      - run: flake8 --max-line-length=160 campusmeet/app.py campusmeet/crypto.py campusmeet/schemas.py tests/test_lab7.py
-      - run: python scripts/export_contracts.py && python scripts/build_sqlite_schema.py
-      - run: git diff --exit-code -- api database/schema.sqlite.sql
-      - run: python -m unittest discover -s tests -v
-      - run: pytest --cov=campusmeet --cov-report=term-missing tests/
-      - run: python scripts/mcp_client.py --output evidence/mcp-ci-session.json
-      - name: Apply physical PostgreSQL schema
+      - name: Generated contracts are up to date
+        run: |
+          python scripts/export_contracts.py
+          python scripts/build_sqlite_schema.py
+          python scripts/export_openapi_lab8.py
+          git diff --exit-code -- api database/schema.sqlite.sql
+      - name: Unit + integration tests with coverage
+        run: pytest --cov=campusmeet --cov-report=term-missing --cov-report=xml --cov-fail-under=80 tests/
+      - name: MCP stdio client
+        run: python scripts/mcp_client.py --output evidence/mcp-ci-session.json
+      - name: MCP Inspector (official CLI)
+        run: PYTHON=python bash scripts/inspector_check.sh evidence/mcp-inspector-ci.txt
+      - name: PostgreSQL schema + Lab 8 migration (applied twice to prove idempotency)
         env:
           PGPASSWORD: test-only
-        run: psql -h 127.0.0.1 -U campusmeet -d campusmeet -v ON_ERROR_STOP=1 -f database/schema.postgresql.sql
-      - uses: actions/upload-artifact@v4
+        run: |
+          psql -h 127.0.0.1 -U campusmeet -d campusmeet -v ON_ERROR_STOP=1 -f database/schema.postgresql.sql
+          psql -h 127.0.0.1 -U campusmeet -d campusmeet -v ON_ERROR_STOP=1 -f database/migrations/008_lab8.postgresql.sql
+          psql -h 127.0.0.1 -U campusmeet -d campusmeet -v ON_ERROR_STOP=1 -f database/migrations/008_lab8.postgresql.sql
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: api-and-mcp-evidence
+          name: api-mcp-evidence
           path: |
-            api/openapi.json
+            api/openapi.lab8.json
+            coverage.xml
             evidence/mcp-ci-session.json
-  container:
-    needs: test
+            evidence/mcp-inspector-ci.txt
+
+  build:
+    name: Container build + HTTP smoke
+    needs: [quality, test]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: docker build -t campusmeet-api:ci .
-      - name: HTTP smoke test inside container
+      - run: docker build -t campusmeet-api:${{ github.sha }} .
+      - name: Run container
         run: |
-          docker run -d --name campusmeet-api -p 8000:8000 campusmeet-api:ci
-          for attempt in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8000/api/v1/health; then exit 0; fi
-            sleep 1
-          done
-          docker logs campusmeet-api
-          exit 1
+          docker run -d --name campusmeet-api -p 8000:8000 -e CAMPUSMEET_JWT_SECRET=ci-smoke-secret-0123456789abcdef campusmeet-api:${{ github.sha }}
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/api/v1/health && exit 0; sleep 1; done
+          docker logs campusmeet-api; exit 1
       - run: python scripts/smoke_http.py --output evidence/http-ci-session.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: http-smoke-evidence
           path: evidence/http-ci-session.json
       - if: always()
         run: docker rm -f campusmeet-api
+
+  deploy:
+    name: Deploy to Render (main only, when the hook is configured)
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+    steps:
+      - name: Trigger Render deploy hook
+        if: env.RENDER_DEPLOY_HOOK != ''
+        run: curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK" > /dev/null
+      - name: Hook not configured
+        if: env.RENDER_DEPLOY_HOOK == ''
+        run: echo "::notice::RENDER_DEPLOY_HOOK secret is not set — deployment skipped"
