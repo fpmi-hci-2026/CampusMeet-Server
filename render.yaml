@@ -15,4 +15,4 @@ services:
       - key: CAMPUSMEET_JWT_SECRET
         generateValue: true
       - key: CAMPUSMEET_CORS_ORIGINS
-        value: https://campusmeet-web.vercel.app
+        value: https://campusmeet-web.vercel.app,https://campusmeet-mobile.vercel.app
