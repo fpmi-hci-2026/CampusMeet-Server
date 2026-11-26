@@ -44,7 +44,7 @@ def test_health_check(client):
     data = res.json()
     assert data["status"] == "ok"
     assert data["database"] == "connected"
-    assert data["version"] == "1.0.0-lab7"
+    assert data["version"] == "1.1.0-lab8"
     assert "timestamp" in data
 
 
