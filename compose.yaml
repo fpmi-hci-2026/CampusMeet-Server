@@ -1,4 +1,4 @@
-name: campusmeet-lab7
+name: campusmeet-lab8
 services:
   api:
     build: .
@@ -8,11 +8,27 @@ services:
       - campusmeet-data:/app/data
     environment:
       CAMPUSMEET_DB: /app/data/campusmeet.db
+      # Set a real secret in .env for anything beyond a local demo.
+      CAMPUSMEET_JWT_SECRET: ${CAMPUSMEET_JWT_SECRET:-local-compose-demo-secret-change-me-0123456789}
+      CAMPUSMEET_CORS_ORIGINS: ${CAMPUSMEET_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 10
+  # Lab 8: Next.js web client from the sibling repository (../CampusMeet-Web).
+  web:
+    build:
+      context: ../CampusMeet-Web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000/api/v1
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      API_INTERNAL_URL: http://api:8000/api/v1
+    depends_on:
+      api:
+        condition: service_healthy
   postgres:
     image: postgres:16-alpine
     profiles: ["database"]

@@ -1,0 +1,199 @@
+# MCP Inspector CLI session — 2026-11-26T15:24:01Z
+### tools/list (summary)
+tools: 11
+ - list_events — Найти опубликованные мероприятия по названию, описанию и тегам
+ - check_event_capacity — Прочитать число свободных мест перед регистрацией
+ - get_ticket — Прочитать только свой билет по точному ticket_id из tickets://mine
+ - register_for_event — Зарегистрировать текущего пользователя; при отсутствии мест вступить в очередь только при join_waitlist=true
+ - cancel_ticket — Отменить свой неиспользованный билет; checked_in/no_show запрещены. Чужие билеты недоступны.
+ - get_event_details — Полная карточка мероприятия: описание, площадка, теги, заполненность
+ - get_event_schedule — Программа (доклады, аудитории, время) мероприятия
+ - list_my_tickets — Билеты текущего пользователя с названиями мероприятий и позицией в очереди
+ - get_my_schedule — Личная программа пользователя с пересечениями по времени
+ - add_to_my_schedule — Добавить доклад (schedule_item_id из get_event_schedule) в личную программу
+ - remove_from_my_schedule — Убрать доклад из личной программы
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method resources/list
+{
+  "resources": [
+    {
+      "name": "upcoming_events",
+      "uri": "events://upcoming",
+      "description": "Опубликованные мероприятия",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "my_tickets",
+      "uri": "tickets://mine",
+      "description": "Билеты пользователя, закрепленного за процессом MCP",
+      "mimeType": "application/json"
+    },
+    {
+      "name": "cancellation_policy",
+      "uri": "policy://ticket-cancellation",
+      "description": "Правила отмены и очереди",
+      "mimeType": "text/plain"
+    },
+    {
+      "name": "my_schedule",
+      "uri": "schedule://mine",
+      "description": "Личная программа пользователя",
+      "mimeType": "application/json"
+    }
+  ]
+}
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method prompts/list
+{
+  "prompts": [
+    {
+      "name": "plan_visit",
+      "description": "Подобрать событие и проверить места",
+      "arguments": [
+        {
+          "name": "interest",
+          "description": "Интересующая тема",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "cancel_registration",
+      "description": "Прочитать правила и собственные билеты перед отменой",
+      "arguments": [
+        {
+          "name": "ticket_id",
+          "description": "Точный идентификатор билета",
+          "required": true
+        }
+      ]
+    }
+  ]
+}
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method tools/call --tool-name list_events --tool-arg query=хакатон
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"items\": []}"
+    }
+  ],
+  "structuredContent": {
+    "items": []
+  },
+  "isError": false
+}
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method tools/call --tool-name get_event_schedule --tool-arg event_id=ev-ux-workshop-2026
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"event_id\": \"ev-ux-workshop-2026\", \"items\": [{\"id\": \"sch-ux-01\", \"event_id\": \"ev-ux-workshop-2026\", \"title\": \"Дизайн-токены и темы\", \"room\": \"Ауд. 609\", \"start_time\": \"2026-12-12T11:00:00Z\", \"end_time\": \"2026-12-12T12:00:00Z\", \"speaker_user_id\": \"usr-viktor-005\", \"speaker_name\": \"Виктор Громов\", \"in_my_schedule\": false}, {\"id\": \"sch-ux-02\", \"event_id\": \"ev-ux-workshop-2026\", \"title\": \"Доступность: контраст, фокус, скринридеры\", \"room\": \"Ауд. 609\", \"start_time\": \"2026-12-12T12:15:00Z\", \"end_time\": \"2026-12-12T13:30:00Z\", \"speaker_user_id\": null, \"speaker_name\": null, \"in_my_schedule\": false}, {\"id\": \"sch-ux-03\", \"event_id\": \"ev-ux-workshop-2026\", \"title\": \"Практика: компонент карточки события\", \"room\": \"Ауд. 609\", \"start_time\": \"2026-12-12T13:45:00Z\", \"end_time\": \"2026-12-12T15:00:00Z\", \"speaker_user_id\": null, \"speaker_name\": null, \"in_my_schedule\": false}]}"
+    }
+  ],
+  "structuredContent": {
+    "event_id": "ev-ux-workshop-2026",
+    "items": [
+      {
+        "id": "sch-ux-01",
+        "event_id": "ev-ux-workshop-2026",
+        "title": "Дизайн-токены и темы",
+        "room": "Ауд. 609",
+        "start_time": "2026-12-12T11:00:00Z",
+        "end_time": "2026-12-12T12:00:00Z",
+        "speaker_user_id": "usr-viktor-005",
+        "speaker_name": "Виктор Громов",
+        "in_my_schedule": false
+      },
+      {
+        "id": "sch-ux-02",
+        "event_id": "ev-ux-workshop-2026",
+        "title": "Доступность: контраст, фокус, скринридеры",
+        "room": "Ауд. 609",
+        "start_time": "2026-12-12T12:15:00Z",
+        "end_time": "2026-12-12T13:30:00Z",
+        "speaker_user_id": null,
+        "speaker_name": null,
+        "in_my_schedule": false
+      },
+      {
+        "id": "sch-ux-03",
+        "event_id": "ev-ux-workshop-2026",
+        "title": "Практика: компонент карточки события",
+        "room": "Ауд. 609",
+        "start_time": "2026-12-12T13:45:00Z",
+        "end_time": "2026-12-12T15:00:00Z",
+        "speaker_user_id": null,
+        "speaker_name": null,
+        "in_my_schedule": false
+      }
+    ]
+  },
+  "isError": false
+}
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method tools/call --tool-name register_for_event --tool-arg event_id=ev-mobile-lecture-2027 --tool-arg join_waitlist=true --tool-arg idempotency_key=inspector-1
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"id\": \"tkt-27bd08a62fc249a6b233c9d8\", \"ticket_code\": \"DEMO-7ED371C6B41C\", \"event_id\": \"ev-mobile-lecture-2027\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-11-26T15:24:22.002272Z\", \"qr_payload\": \"v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3\", \"hmac_token\": \"v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3\"}"
+    }
+  ],
+  "structuredContent": {
+    "id": "tkt-27bd08a62fc249a6b233c9d8",
+    "ticket_code": "DEMO-7ED371C6B41C",
+    "event_id": "ev-mobile-lecture-2027",
+    "user_id": "usr-artem-001",
+    "status": "registered",
+    "created_at": "2026-11-26T15:24:22.002272Z",
+    "qr_payload": "v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3",
+    "hmac_token": "v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3"
+  },
+  "isError": false
+}
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method tools/call --tool-name list_my_tickets
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"items\": [{\"id\": \"tkt-27bd08a62fc249a6b233c9d8\", \"ticket_code\": \"DEMO-7ED371C6B41C\", \"event_id\": \"ev-mobile-lecture-2027\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-11-26T15:24:22.002272Z\", \"qr_payload\": \"v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3\", \"hmac_token\": \"v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3\", \"event_title\": \"Мобильная разработка на Expo: от идеи до стора\", \"event_start_time\": \"2027-01-22T15:00:00Z\", \"event_end_time\": \"2027-01-22T17:00:00Z\", \"event_cover\": \"mobile\", \"venue_name\": \"ФПМИ БГУ, ауд. 609\", \"waitlist_position\": null}]}"
+    }
+  ],
+  "structuredContent": {
+    "items": [
+      {
+        "id": "tkt-27bd08a62fc249a6b233c9d8",
+        "ticket_code": "DEMO-7ED371C6B41C",
+        "event_id": "ev-mobile-lecture-2027",
+        "user_id": "usr-artem-001",
+        "status": "registered",
+        "created_at": "2026-11-26T15:24:22.002272Z",
+        "qr_payload": "v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3",
+        "hmac_token": "v1.tkt-27bd08a62fc249a6b233c9d8.usr-artem-001.3dd524cfe6107005d38b84f3",
+        "event_title": "Мобильная разработка на Expo: от идеи до стора",
+        "event_start_time": "2027-01-22T15:00:00Z",
+        "event_end_time": "2027-01-22T17:00:00Z",
+        "event_cover": "mobile",
+        "venue_name": "ФПМИ БГУ, ауд. 609",
+        "waitlist_position": null
+      }
+    ]
+  },
+  "isError": false
+}
+
+### npx @modelcontextprotocol/inspector --cli .venv/bin/python -m campusmeet.mcp_server --token demo-artem --method resources/read --uri policy://ticket-cancellation
+{
+  "contents": [
+    {
+      "uri": "policy://ticket-cancellation",
+      "mimeType": "text/plain",
+      "text": "Отменять можно только собственный зарегистрированный билет или заявку в листе ожидания. Использованный билет (checked_in/no_show) отменять запрещено. При отмене места первый в очереди автоматически получает место. В MVP перевод немедленный; 12-часовое подтверждение и уведомление относятся к целевому API. Перед действием покажите пользователю событие и билет."
+    }
+  ]
+}
+

@@ -44,8 +44,8 @@ def exercise():
             init = send("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "campusmeet-local-client", "version": "1.0.0"}})
             assert init["protocolVersion"] == "2025-11-25"
             send("notifications/initialized", notification=True)
-            assert len(send("tools/list")["tools"]) == 5
-            assert len(send("resources/list")["resources"]) == 3
+            assert len(send("tools/list")["tools"]) == 11  # 5 tools of Lab 4 + 6 tools of Lab 8
+            assert len(send("resources/list")["resources"]) == 4
             send("resources/templates/list")
             assert len(send("prompts/list")["prompts"]) == 2
             send("resources/read", {"uri": "events://upcoming"})

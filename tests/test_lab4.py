@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from campusmeet.mcp_server import MCPServer, TOOLS
+from campusmeet.mcp_server import MCPServer, RESOURCES, TOOLS
 from campusmeet.mock_api import MockAPI, SPEC, handler_for
 from campusmeet.store import ROOT, Store
 from campusmeet.validation import Problem, validate
@@ -123,7 +123,9 @@ class DomainTests(Fixture):
     def test_schema_has_seventeen_tables_and_foreign_keys(self):
         with self.store.transaction() as conn:
             count = conn.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
-            self.assertEqual(17, count)
+            # 17 tables of the Lab 4 physical model + Lab 8 migration (user_sessions).
+            from campusmeet.services import LAB8_TABLES
+            self.assertEqual(17 + len(LAB8_TABLES), count)
             self.assertEqual([], conn.execute("PRAGMA foreign_key_check").fetchall())
 
 
@@ -280,8 +282,8 @@ class MCPTests(Fixture):
 
     def test_discovery_tools_resources_prompts(self):
         session = self.session()
-        self.assertEqual(5, len(session.dispatch("tools/list", {})["tools"]))
-        self.assertEqual(3, len(session.dispatch("resources/list", {})["resources"]))
+        self.assertEqual(len(TOOLS), len(session.dispatch("tools/list", {})["tools"]))
+        self.assertEqual(len(RESOURCES), len(session.dispatch("resources/list", {})["resources"]))
         self.assertEqual(2, len(session.dispatch("prompts/list", {})["prompts"]))
 
     def test_tool_argument_does_not_override_identity(self):

@@ -1,11 +1,16 @@
 """Small MCP 2025-11-25 stdio server for CampusMeet. Python standard library only.
 
+Lab 8: works on the same SQLite database as the REST API (``CAMPUSMEET_DB``), accepts a
+JWT access token or a demo token as the fixed identity (``--token`` / ``CAMPUSMEET_MCP_TOKEN``)
+and exposes catalogue details, event schedule, own tickets and personal schedule tools.
+
 JSON-RPC messages are newline-delimited UTF-8. stdout contains protocol only.
 This MVP intentionally supports the handshake revision, not 2026 stateless MCP.
 """
 import argparse
 import json
 import logging
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -22,16 +27,24 @@ def schema(properties, required):
 
 
 TOOLS = [
-    {"name": "list_events", "description": "Найти опубликованные мероприятия по названию", "inputSchema": schema({"query": {"type": "string", "maxLength": 200}}, []), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "list_events", "description": "Найти опубликованные мероприятия по названию, описанию и тегам", "inputSchema": schema({"query": {"type": "string", "maxLength": 200}}, []), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "check_event_capacity", "description": "Прочитать число свободных мест перед регистрацией", "inputSchema": schema({"event_id": ID}, ["event_id"]), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "get_ticket", "description": "Прочитать только свой билет по точному ticket_id из tickets://mine", "inputSchema": schema({"ticket_id": ID}, ["ticket_id"]), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "register_for_event", "description": "Зарегистрировать текущего пользователя; при отсутствии мест вступить в очередь только при join_waitlist=true", "inputSchema": schema({"event_id": ID, "join_waitlist": {"type": "boolean"}, "idempotency_key": {"type": "string", "minLength": 1, "maxLength": 80}}, ["event_id", "join_waitlist", "idempotency_key"]), "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "cancel_ticket", "description": "Отменить свой неиспользованный билет; checked_in/no_show запрещены. Чужие билеты недоступны.", "inputSchema": schema({"ticket_id": ID}, ["ticket_id"]), "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False}},
+    # ---- Lab 8
+    {"name": "get_event_details", "description": "Полная карточка мероприятия: описание, площадка, теги, заполненность", "inputSchema": schema({"event_id": ID}, ["event_id"]), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "get_event_schedule", "description": "Программа (доклады, аудитории, время) мероприятия", "inputSchema": schema({"event_id": ID}, ["event_id"]), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "list_my_tickets", "description": "Билеты текущего пользователя с названиями мероприятий и позицией в очереди", "inputSchema": schema({}, []), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "get_my_schedule", "description": "Личная программа пользователя с пересечениями по времени", "inputSchema": schema({}, []), "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "add_to_my_schedule", "description": "Добавить доклад (schedule_item_id из get_event_schedule) в личную программу", "inputSchema": schema({"schedule_item_id": ID}, ["schedule_item_id"]), "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
+    {"name": "remove_from_my_schedule", "description": "Убрать доклад из личной программы", "inputSchema": schema({"schedule_item_id": ID}, ["schedule_item_id"]), "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
 ]
 RESOURCES = [
     {"uri": "events://upcoming", "name": "upcoming_events", "description": "Опубликованные мероприятия", "mimeType": "application/json"},
     {"uri": "tickets://mine", "name": "my_tickets", "description": "Билеты пользователя, закрепленного за процессом MCP", "mimeType": "application/json"},
     {"uri": "policy://ticket-cancellation", "name": "cancellation_policy", "description": "Правила отмены и очереди", "mimeType": "text/plain"},
+    {"uri": "schedule://mine", "name": "my_schedule", "description": "Личная программа пользователя", "mimeType": "application/json"},
 ]
 PROMPTS = [
     {"name": "plan_visit", "description": "Подобрать событие и проверить места", "arguments": [{"name": "interest", "description": "Интересующая тема", "required": True}]},
@@ -58,10 +71,10 @@ class MCPServer:
             validate(arguments, definition["inputSchema"], {"components": {"schemas": {}}}, "arguments")
         except Problem as exc:
             raise RPCError(-32602, exc.detail) from exc
-        target = arguments.get("ticket_id", arguments.get("event_id"))
+        target = arguments.get("ticket_id", arguments.get("event_id", arguments.get("schedule_item_id")))
         try:
             if name == "list_events":
-                result = {"items": self.store.events(arguments.get("query", ""))}
+                result = {"items": self.store.catalogue(q=arguments.get("query", ""))}
             elif name == "check_event_capacity":
                 event = self.store.event(arguments["event_id"], self.actor)
                 result = {"event_id": event["id"], "free_spots": event["free_spots"], "waitlist_enabled": event["waitlist_enabled"]}
@@ -72,6 +85,18 @@ class MCPServer:
             elif name == "cancel_ticket":
                 self.store.cancel(self.actor, arguments["ticket_id"])
                 result = {"ticket_id": arguments["ticket_id"], "status": "cancelled"}
+            elif name == "get_event_details":
+                result = self.store.event_details(arguments["event_id"], self.actor)
+            elif name == "get_event_schedule":
+                result = {"event_id": arguments["event_id"], "items": self.store.schedule(arguments["event_id"], self.actor)}
+            elif name == "list_my_tickets":
+                result = {"items": self.store.tickets_detailed(self.actor)}
+            elif name == "get_my_schedule":
+                result = {"items": self.store.my_schedule(self.actor)}
+            elif name == "add_to_my_schedule":
+                result = {"items": self.store.set_favourite(self.actor, arguments["schedule_item_id"], True)}
+            elif name == "remove_from_my_schedule":
+                result = {"items": self.store.set_favourite(self.actor, arguments["schedule_item_id"], False)}
             self.store.audit(self.actor, name, target, "success")
             return {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}], "structuredContent": result, "isError": False}
         except Problem as exc:
@@ -85,7 +110,7 @@ class MCPServer:
             if not isinstance(params["protocolVersion"], str) or not isinstance(params["capabilities"], dict) or not isinstance(params["clientInfo"], dict):
                 raise RPCError(-32602, "Invalid initialization types")
             self.initialized = True
-            return {"protocolVersion": PROTOCOL_VERSION, "serverInfo": {"name": "campusmeet-mcp", "version": "1.0.0"}, "capabilities": {"tools": {}, "resources": {}, "prompts": {}}, "instructions": "Use tickets://mine for exact ticket identifiers; the user identity is fixed by process configuration."}
+            return {"protocolVersion": PROTOCOL_VERSION, "serverInfo": {"name": "campusmeet-mcp", "version": "1.1.0-lab8"}, "capabilities": {"tools": {}, "resources": {}, "prompts": {}}, "instructions": "Use tickets://mine for exact ticket identifiers; the user identity is fixed by process configuration."}
         if method == "notifications/initialized":
             if self.initialized:
                 self.ready = True
@@ -111,6 +136,8 @@ class MCPServer:
                 data = {"items": self.store.events()}
             elif uri == "tickets://mine":
                 data = {"items": self.store.tickets(self.actor)}
+            elif uri == "schedule://mine":
+                data = {"items": self.store.my_schedule(self.actor)}
             elif uri == "policy://ticket-cancellation":
                 data, mime = POLICY, "text/plain"
             elif isinstance(uri, str) and uri.startswith("events://"):
@@ -159,8 +186,10 @@ class MCPServer:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", type=Path, default=ROOT / "data/mock.sqlite3")
-    parser.add_argument("--token", default="demo-artem", help="Fixed demo identity of this local process")
+    parser.add_argument("--db", type=Path, default=Path(os.getenv("CAMPUSMEET_DB", ROOT / "database/campusmeet.db")),
+                        help="SQLite database shared with the REST API (default: CAMPUSMEET_DB or database/campusmeet.db)")
+    parser.add_argument("--token", default=os.getenv("CAMPUSMEET_MCP_TOKEN", "demo-artem"),
+                        help="Fixed identity of this process: JWT access token or demo-* token (env CAMPUSMEET_MCP_TOKEN)")
     parser.add_argument("--export-tools", action="store_true")
     args = parser.parse_args()
     if args.export_tools:
@@ -169,6 +198,7 @@ def main():
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
     store = Store(args.db)
     store.initialize()
+    store.seed_demo_events()
     server = MCPServer(store, args.token)
     for line in sys.stdin:
         try:

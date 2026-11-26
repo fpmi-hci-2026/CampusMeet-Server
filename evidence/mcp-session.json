@@ -20,7 +20,7 @@
         "protocolVersion": "2025-11-25",
         "serverInfo": {
           "name": "campusmeet-mcp",
-          "version": "1.0.0"
+          "version": "1.1.0-lab8"
         },
         "capabilities": {
           "tools": {},
@@ -174,6 +174,130 @@
               "idempotentHint": true,
               "openWorldHint": false
             }
+          },
+          {
+            "name": "get_event_details",
+            "description": "Полная карточка мероприятия: описание, площадка, теги, заполненность",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "required": [
+                "event_id"
+              ],
+              "additionalProperties": false
+            },
+            "annotations": {
+              "readOnlyHint": true,
+              "openWorldHint": false
+            }
+          },
+          {
+            "name": "get_event_schedule",
+            "description": "Программа (доклады, аудитории, время) мероприятия",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "required": [
+                "event_id"
+              ],
+              "additionalProperties": false
+            },
+            "annotations": {
+              "readOnlyHint": true,
+              "openWorldHint": false
+            }
+          },
+          {
+            "name": "list_my_tickets",
+            "description": "Билеты текущего пользователя с названиями мероприятий и позицией в очереди",
+            "inputSchema": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "annotations": {
+              "readOnlyHint": true,
+              "openWorldHint": false
+            }
+          },
+          {
+            "name": "get_my_schedule",
+            "description": "Личная программа пользователя с пересечениями по времени",
+            "inputSchema": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "annotations": {
+              "readOnlyHint": true,
+              "openWorldHint": false
+            }
+          },
+          {
+            "name": "add_to_my_schedule",
+            "description": "Добавить доклад (schedule_item_id из get_event_schedule) в личную программу",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "schedule_item_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "required": [
+                "schedule_item_id"
+              ],
+              "additionalProperties": false
+            },
+            "annotations": {
+              "readOnlyHint": false,
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false
+            }
+          },
+          {
+            "name": "remove_from_my_schedule",
+            "description": "Убрать доклад из личной программы",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "schedule_item_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 36,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "required": [
+                "schedule_item_id"
+              ],
+              "additionalProperties": false
+            },
+            "annotations": {
+              "readOnlyHint": false,
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false
+            }
           }
         ]
       }
@@ -208,6 +332,12 @@
             "name": "cancellation_policy",
             "description": "Правила отмены и очереди",
             "mimeType": "text/plain"
+          },
+          {
+            "uri": "schedule://mine",
+            "name": "my_schedule",
+            "description": "Личная программа пользователя",
+            "mimeType": "application/json"
           }
         ]
       }
@@ -289,7 +419,7 @@
           {
             "uri": "events://upcoming",
             "mimeType": "application/json",
-            "text": "{\"items\": [{\"id\": \"ev-campusmeet-2026\", \"slug\": \"campusmeet-2026\", \"title\": \"CampusMeet: AI & Web\", \"event_type\": \"meetup\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-01\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-11-05T14:00:00Z\", \"end_time\": \"2026-11-05T18:00:00Z\", \"capacity_limit\": 2, \"waitlist_enabled\": true, \"version\": 1, \"free_spots\": 2}]}"
+            "text": "{\"items\": [{\"id\": \"ev-alumni-2026\", \"slug\": \"fpmi-alumni-evening-2026\", \"title\": \"Вечер выпускников ФПМИ\", \"event_type\": \"networking\", \"status\": \"completed\", \"venue_id\": \"ven-bsu-04\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-10-15T17:00:00Z\", \"end_time\": \"2026-10-15T20:00:00Z\", \"capacity_limit\": 200, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Встреча выпускников разных лет: истории карьеры, менторство и неформальное общение.\", \"tags\": \"networking,alumni\", \"cover\": \"networking\", \"free_spots\": 200}, {\"id\": \"ev-campusmeet-2026\", \"slug\": \"campusmeet-2026\", \"title\": \"CampusMeet: AI & Web\", \"event_type\": \"meetup\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-01\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-11-05T14:00:00Z\", \"end_time\": \"2026-11-05T18:00:00Z\", \"capacity_limit\": 2, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Открытый митап сообщества ФПМИ: генеративный ИИ во фронтенде, MCP-агенты и опыт команд, которые уже выкатили ИИ-функции в продакшн. Два места — специально, чтобы показать лист ожидания.\", \"tags\": \"ai,web,mcp\", \"cover\": \"ai\", \"free_spots\": 2}, {\"id\": \"ev-hackathon-2026\", \"slug\": \"bsu-hackathon-2026\", \"title\": \"BSU Winter AI Hackathon\", \"event_type\": \"hackathon\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-03\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-12-05T09:00:00Z\", \"end_time\": \"2026-12-06T20:00:00Z\", \"capacity_limit\": 50, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"36 часов командной работы над задачами от партнёров факультета: компьютерное зрение, умный кампус и сервисы для студентов. Команды 3–5 человек, менторы и финальный питч.\", \"tags\": \"ai,hackathon,teams\", \"cover\": \"hackathon\", \"free_spots\": 50}, {\"id\": \"ev-ux-workshop-2026\", \"slug\": \"ui-ux-pro-max-workshop\", \"title\": \"UI/UX Pro Max: Design System Workshop\", \"event_type\": \"workshop\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-02\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-12-12T11:00:00Z\", \"end_time\": \"2026-12-12T15:00:00Z\", \"capacity_limit\": 30, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Практикум по дизайн-системам: токены, компоненты, доступность WCAG 2.2 и передача макетов из Figma в код. Нужен ноутбук с браузером.\", \"tags\": \"design,ux,a11y\", \"cover\": \"design\", \"free_spots\": 30}, {\"id\": \"ev-security-ctf-2026\", \"slug\": \"bsu-ctf-winter-2026\", \"title\": \"Зимний CTF ФПМИ\", \"event_type\": \"hackathon\", \"status\": \"registration_closed\", \"venue_id\": \"ven-bsu-03\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-12-19T09:00:00Z\", \"end_time\": \"2026-12-19T21:00:00Z\", \"capacity_limit\": 40, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Командные соревнования по информационной безопасности в формате Jeopardy. Регистрация команд закрыта, следите за анонсами весеннего этапа.\", \"tags\": \"security,ctf\", \"cover\": \"security\", \"free_spots\": 40}, {\"id\": \"ev-mobile-lecture-2027\", \"slug\": \"react-native-expo-2027\", \"title\": \"Мобильная разработка на Expo: от идеи до стора\", \"event_type\": \"lecture\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-02\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2027-01-22T15:00:00Z\", \"end_time\": \"2027-01-22T17:00:00Z\", \"capacity_limit\": 45, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Открытая лекция: Expo Router, офлайн-режим, push-уведомления и публикация через EAS. Разбираем мобильный клиент CampusMeet.\", \"tags\": \"mobile,react-native,expo\", \"cover\": \"mobile\", \"free_spots\": 45}, {\"id\": \"ev-career-day-2027\", \"slug\": \"fpmi-career-day-2027\", \"title\": \"День карьеры ФПМИ 2027\", \"event_type\": \"networking\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-04\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2027-02-18T10:00:00Z\", \"end_time\": \"2027-02-18T16:00:00Z\", \"capacity_limit\": 300, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Стенды IT-компаний, экспресс-собеседования, разбор резюме и панельная дискуссия выпускников. Билет нужен для прохода в главный корпус.\", \"tags\": \"career,networking\", \"cover\": \"career\", \"free_spots\": 300}, {\"id\": \"ev-data-meetup-2027\", \"slug\": \"data-science-meetup-2027\", \"title\": \"Data Science Meetup: LLM на табличных данных\", \"event_type\": \"meetup\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-05\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2027-03-04T16:00:00Z\", \"end_time\": \"2027-03-04T19:00:00Z\", \"capacity_limit\": 60, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Три доклада о применении LLM для аналитики: text-to-SQL, оценка качества и приватность данных. После докладов — нетворкинг.\", \"tags\": \"ai,data,llm\", \"cover\": \"data\", \"free_spots\": 60}]}"
           }
         ]
       }
@@ -399,17 +529,18 @@
         "content": [
           {
             "type": "text",
-            "text": "{\"id\": \"tkt-9465ba0702784925bc86aa47\", \"ticket_code\": \"DEMO-76062D03A02E\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-10-27T08:04:08.866366Z\", \"qr_payload\": \"DEMO-76062D03A02E\"}"
+            "text": "{\"id\": \"tkt-8513a54d367848988a89ab09\", \"ticket_code\": \"DEMO-C3CA7241596B\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-11-26T15:22:01.962770Z\", \"qr_payload\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\", \"hmac_token\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\"}"
           }
         ],
         "structuredContent": {
-          "id": "tkt-9465ba0702784925bc86aa47",
-          "ticket_code": "DEMO-76062D03A02E",
+          "id": "tkt-8513a54d367848988a89ab09",
+          "ticket_code": "DEMO-C3CA7241596B",
           "event_id": "ev-campusmeet-2026",
           "user_id": "usr-artem-001",
           "status": "registered",
-          "created_at": "2026-10-27T08:04:08.866366Z",
-          "qr_payload": "DEMO-76062D03A02E"
+          "created_at": "2026-11-26T15:22:01.962770Z",
+          "qr_payload": "v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8",
+          "hmac_token": "v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8"
         },
         "isError": false
       }
@@ -436,17 +567,18 @@
         "content": [
           {
             "type": "text",
-            "text": "{\"id\": \"tkt-9465ba0702784925bc86aa47\", \"ticket_code\": \"DEMO-76062D03A02E\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-10-27T08:04:08.866366Z\", \"qr_payload\": \"DEMO-76062D03A02E\"}"
+            "text": "{\"id\": \"tkt-8513a54d367848988a89ab09\", \"ticket_code\": \"DEMO-C3CA7241596B\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-11-26T15:22:01.962770Z\", \"qr_payload\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\", \"hmac_token\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\"}"
           }
         ],
         "structuredContent": {
-          "id": "tkt-9465ba0702784925bc86aa47",
-          "ticket_code": "DEMO-76062D03A02E",
+          "id": "tkt-8513a54d367848988a89ab09",
+          "ticket_code": "DEMO-C3CA7241596B",
           "event_id": "ev-campusmeet-2026",
           "user_id": "usr-artem-001",
           "status": "registered",
-          "created_at": "2026-10-27T08:04:08.866366Z",
-          "qr_payload": "DEMO-76062D03A02E"
+          "created_at": "2026-11-26T15:22:01.962770Z",
+          "qr_payload": "v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8",
+          "hmac_token": "v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8"
         },
         "isError": false
       }
@@ -469,7 +601,7 @@
           {
             "uri": "tickets://mine",
             "mimeType": "application/json",
-            "text": "{\"items\": [{\"id\": \"tkt-9465ba0702784925bc86aa47\", \"ticket_code\": \"DEMO-76062D03A02E\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-10-27T08:04:08.866366Z\", \"qr_payload\": \"DEMO-76062D03A02E\"}]}"
+            "text": "{\"items\": [{\"id\": \"tkt-8513a54d367848988a89ab09\", \"ticket_code\": \"DEMO-C3CA7241596B\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-11-26T15:22:01.962770Z\", \"qr_payload\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\", \"hmac_token\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\"}]}"
           }
         ]
       }
@@ -492,7 +624,7 @@
           {
             "uri": "events://ev-campusmeet-2026",
             "mimeType": "application/json",
-            "text": "{\"id\": \"ev-campusmeet-2026\", \"slug\": \"campusmeet-2026\", \"title\": \"CampusMeet: AI & Web\", \"event_type\": \"meetup\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-01\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-11-05T14:00:00Z\", \"end_time\": \"2026-11-05T18:00:00Z\", \"capacity_limit\": 2, \"waitlist_enabled\": true, \"version\": 1, \"free_spots\": 1}"
+            "text": "{\"id\": \"ev-campusmeet-2026\", \"slug\": \"campusmeet-2026\", \"title\": \"CampusMeet: AI & Web\", \"event_type\": \"meetup\", \"status\": \"registration_open\", \"venue_id\": \"ven-bsu-01\", \"organizer_user_id\": \"usr-maxim-003\", \"start_time\": \"2026-11-05T14:00:00Z\", \"end_time\": \"2026-11-05T18:00:00Z\", \"capacity_limit\": 2, \"waitlist_enabled\": true, \"version\": 1, \"description\": \"Открытый митап сообщества ФПМИ: генеративный ИИ во фронтенде, MCP-агенты и опыт команд, которые уже выкатили ИИ-функции в продакшн. Два места — специально, чтобы показать лист ожидания.\", \"tags\": \"ai,web,mcp\", \"cover\": \"ai\", \"free_spots\": 1}"
           }
         ]
       }
@@ -505,7 +637,7 @@
       "params": {
         "name": "cancel_registration",
         "arguments": {
-          "ticket_id": "tkt-9465ba0702784925bc86aa47"
+          "ticket_id": "tkt-8513a54d367848988a89ab09"
         }
       },
       "id": 15
@@ -520,7 +652,7 @@
             "role": "user",
             "content": {
               "type": "text",
-              "text": "Прочитай policy://ticket-cancellation и tickets://mine. Проверь наличие и статус билета \"tkt-9465ba0702784925bc86aa47\". Покажи событие и билет пользователю перед вызовом cancel_ticket. Чужой или использованный билет не отменяй."
+              "text": "Прочитай policy://ticket-cancellation и tickets://mine. Проверь наличие и статус билета \"tkt-8513a54d367848988a89ab09\". Покажи событие и билет пользователю перед вызовом cancel_ticket. Чужой или использованный билет не отменяй."
             }
           }
         ]
@@ -534,7 +666,7 @@
       "params": {
         "name": "get_ticket",
         "arguments": {
-          "ticket_id": "tkt-9465ba0702784925bc86aa47"
+          "ticket_id": "tkt-8513a54d367848988a89ab09"
         }
       },
       "id": 16
@@ -546,17 +678,18 @@
         "content": [
           {
             "type": "text",
-            "text": "{\"id\": \"tkt-9465ba0702784925bc86aa47\", \"ticket_code\": \"DEMO-76062D03A02E\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-10-27T08:04:08.866366Z\", \"qr_payload\": \"DEMO-76062D03A02E\"}"
+            "text": "{\"id\": \"tkt-8513a54d367848988a89ab09\", \"ticket_code\": \"DEMO-C3CA7241596B\", \"event_id\": \"ev-campusmeet-2026\", \"user_id\": \"usr-artem-001\", \"status\": \"registered\", \"created_at\": \"2026-11-26T15:22:01.962770Z\", \"qr_payload\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\", \"hmac_token\": \"v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8\"}"
           }
         ],
         "structuredContent": {
-          "id": "tkt-9465ba0702784925bc86aa47",
-          "ticket_code": "DEMO-76062D03A02E",
+          "id": "tkt-8513a54d367848988a89ab09",
+          "ticket_code": "DEMO-C3CA7241596B",
           "event_id": "ev-campusmeet-2026",
           "user_id": "usr-artem-001",
           "status": "registered",
-          "created_at": "2026-10-27T08:04:08.866366Z",
-          "qr_payload": "DEMO-76062D03A02E"
+          "created_at": "2026-11-26T15:22:01.962770Z",
+          "qr_payload": "v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8",
+          "hmac_token": "v1.tkt-8513a54d367848988a89ab09.usr-artem-001.0d0b4d31c0b6a2ed6e29f4b8"
         },
         "isError": false
       }
@@ -569,7 +702,7 @@
       "params": {
         "name": "cancel_ticket",
         "arguments": {
-          "ticket_id": "tkt-9465ba0702784925bc86aa47"
+          "ticket_id": "tkt-8513a54d367848988a89ab09"
         }
       },
       "id": 17
@@ -581,11 +714,11 @@
         "content": [
           {
             "type": "text",
-            "text": "{\"ticket_id\": \"tkt-9465ba0702784925bc86aa47\", \"status\": \"cancelled\"}"
+            "text": "{\"ticket_id\": \"tkt-8513a54d367848988a89ab09\", \"status\": \"cancelled\"}"
           }
         ],
         "structuredContent": {
-          "ticket_id": "tkt-9465ba0702784925bc86aa47",
+          "ticket_id": "tkt-8513a54d367848988a89ab09",
           "status": "cancelled"
         },
         "isError": false

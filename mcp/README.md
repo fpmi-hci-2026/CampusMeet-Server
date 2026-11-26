@@ -1,4 +1,35 @@
-# CampusMeet MCP — MVP лабораторной работы №4
+# CampusMeet MCP — сервер ЛР4, завершённый в ЛР8
+
+## Что изменилось в ЛР8
+
+- **Общая база с API.** По умолчанию сервер открывает ту же SQLite, что и FastAPI (`CAMPUSMEET_DB` или `database/campusmeet.db`), поэтому регистрация, сделанная агентом, сразу видна на сайте и в приложении (тест `test_mcp_lab8_tools_share_database`).
+- **Идентичность — JWT или демо-токен.** `--token` (или `CAMPUSMEET_MCP_TOKEN`) принимает access-токен из `POST /api/v1/auth/login`; отозванная сессия перестаёт работать и в MCP.
+- **11 инструментов** (было 5): добавлены `get_event_details`, `get_event_schedule`, `list_my_tickets`, `get_my_schedule`, `add_to_my_schedule`, `remove_from_my_schedule`; `list_events` ищет по названию, описанию и тегам. Новый ресурс `schedule://mine`.
+- **Проверено официальным MCP Inspector** (CLI-режим): `bash scripts/inspector_check.sh` → [evidence/mcp-inspector-lab8.txt](../evidence/mcp-inspector-lab8.txt). Этот же шаг выполняется в CI.
+- **Встроенный чат-бот** `POST /api/v1/assistant/chat` использует те же функции хранилища только на чтение; страница «Ассистент» веб-клиента содержит готовые конфигурации для Claude Desktop, Cursor и Inspector.
+
+### Подключение к LLM-клиенту
+
+Claude Desktop (`claude_desktop_config.json`) или Cursor (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "campusmeet": {
+      "command": "/абсолютный/путь/CampusMeet-Server/.venv/bin/python",
+      "args": ["-m", "campusmeet.mcp_server", "--token", "demo-artem"],
+      "cwd": "/абсолютный/путь/CampusMeet-Server",
+      "env": { "CAMPUSMEET_DB": "/абсолютный/путь/CampusMeet-Server/database/campusmeet.db" }
+    }
+  }
+}
+```
+
+Интерактивно: `npx @modelcontextprotocol/inspector .venv/bin/python -m campusmeet.mcp_server --token demo-artem`.
+
+---
+
+## Исходное описание (ЛР4)
 
 MCP-сервер дает ассистенту доступ к каталогу и собственным билетам пользователя. REST и MCP используют один транзакционный слой `campusmeet/store.py` и одну SQLite mock-базу. Отмена чужого или использованного билета блокируется в слое данных независимо от текста промпта.
 
@@ -55,7 +86,7 @@ python3 -m unittest discover -s tests -v
 npx @modelcontextprotocol/inspector python3 -m campusmeet.mcp_server --token demo-artem
 ```
 
-В клиенте выберите совместимую версию протокола 2025-11-25. Ручной запуск Inspector в текущей среде не выполнен.
+В клиенте выберите совместимую версию протокола 2025-11-25. В ЛР8 проверка Inspector выполнена в CLI-режиме (см. выше).
 
 Пример конфигурации stdio-клиента (замените абсолютные пути своими):
 
