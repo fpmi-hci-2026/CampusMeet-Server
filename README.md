@@ -23,6 +23,12 @@ FastAPI-приложение с транзакционным хранилище�
 
 Ошибки возвращаются как `{status, code, message, detail, errors?}`; ошибки валидации содержат `errors` по полям.
 
+## Демо в облаке
+
+- API на Render: https://campusmeet-api.onrender.com/api/v1/health, Swagger: https://campusmeet-api.onrender.com/docs
+- Веб-клиент: https://campusmeet-web.vercel.app, мобильное (web-сборка): https://campusmeet-mobile.vercel.app
+- Бесплатный тариф: сервис засыпает через 15 минут без запросов; SQLite на эфемерном диске пересоздаётся с демо-данными при каждом деплое.
+
 ## Installation
 
 Python 3.12+ (проверено на 3.12 и 3.14), Docker Compose v2 для контейнеров. Репозиторий CampusMeet-Web должен лежать рядом, если нужен полный стек.
