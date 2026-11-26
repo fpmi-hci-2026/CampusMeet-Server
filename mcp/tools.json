@@ -1,7 +1,7 @@
 [
   {
     "name": "list_events",
-    "description": "Найти опубликованные мероприятия по названию",
+    "description": "Найти опубликованные мероприятия по названию, описанию и тегам",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -120,6 +120,130 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_event_details",
+    "description": "Полная карточка мероприятия: описание, площадка, теги, заполненность",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_event_schedule",
+    "description": "Программа (доклады, аудитории, время) мероприятия",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_my_tickets",
+    "description": "Билеты текущего пользователя с названиями мероприятий и позицией в очереди",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_my_schedule",
+    "description": "Личная программа пользователя с пересечениями по времени",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "add_to_my_schedule",
+    "description": "Добавить доклад (schedule_item_id из get_event_schedule) в личную программу",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "schedule_item_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "schedule_item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_from_my_schedule",
+    "description": "Убрать доклад из личной программы",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "schedule_item_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "schedule_item_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
     }
