@@ -1,10 +1,18 @@
+# Render Blueprint (Lab 8). Deploys the FastAPI API from the Dockerfile.
+# Free plan has an ephemeral disk: the SQLite demo database is recreated and re-seeded on each deploy.
 services:
   - type: web
-    name: campusmeet-api-mock
+    name: campusmeet-api
     runtime: docker
     plan: free
     healthCheckPath: /api/v1/health
-    autoDeploy: false
+    autoDeploy: false # deploys are triggered by CI (deploy job) after all checks pass
     envVars:
       - key: PORT
         value: "8000"
+      - key: CAMPUSMEET_DB
+        value: /app/data/campusmeet.db
+      - key: CAMPUSMEET_JWT_SECRET
+        generateValue: true
+      - key: CAMPUSMEET_CORS_ORIGINS
+        value: https://campusmeet-web.vercel.app
