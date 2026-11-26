@@ -1,5 +1,6 @@
-"""Transactional SQLite mock shared by REST and MCP. No real QR signing or push."""
+"""Transactional SQLite store shared by REST and MCP (Lab 4 core + Lab 8 services mixin)."""
 import hashlib
+import os
 import json
 import sqlite3
 import uuid
@@ -8,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .crypto import sign_ticket, verify_ticket_signature
+from .services import Lab8Services
 from .validation import Problem
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +23,9 @@ USERS = [
     ("usr-vlad-007", "Влад Костылев", "attendee", "vlad"),
 ]
 TOKENS = {"demo-" + name: uid for uid, _, _, name in USERS}
+TABLES = frozenset({"users", "venues", "events", "tickets", "schedule_items", "speaker_proposals", "team_matches"})
+EVENT_INSERT = ("INSERT INTO events(id,slug,title,event_type,status,venue_id,organizer_user_id,start_time,end_time,"
+                "capacity_limit,waitlist_enabled,version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
 
 
 def now():
@@ -31,7 +36,7 @@ def new_id(prefix):
     return prefix + "-" + uuid.uuid4().hex[:24]
 
 
-class Store:
+class Store(Lab8Services):
     def __init__(self, path):
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
@@ -58,19 +63,21 @@ class Store:
     def initialize(self):
         conn = self.connect()
         try:
-            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='users'").fetchone():
-                return
-            conn.executescript((ROOT / "database/schema.sqlite.sql").read_text())
+            fresh = not conn.execute("SELECT 1 FROM sqlite_master WHERE name='users'").fetchone()
+            if fresh:
+                conn.executescript((ROOT / "database/schema.sqlite.sql").read_text())
         finally:
             conn.close()
-        with self.transaction(True) as conn:
-            for uid, name, role, alias in USERS:
-                conn.execute("INSERT INTO users(id,email,password_hash,full_name,role) VALUES(?,?,?,?,?)", (uid, alias + "@example.invalid", "!demo-disabled", name, role))
-            conn.execute("INSERT INTO venues VALUES(?,?,?,?,?,?)", ("ven-bsu-01", "ФПМИ БГУ, ауд. 512", "Минск, пр-т Независимости, 4", 53.893009, 27.546879, 100))
-            conn.execute("INSERT INTO venues VALUES(?,?,?,?,?,?)", ("ven-bsu-02", "ФПМИ БГУ, ауд. 609", "Минск, ул. Ульяновская, 8", 53.891240, 27.558310, 45))
-            conn.execute("INSERT INTO venues VALUES(?,?,?,?,?,?)", ("ven-bsu-03", "Хакатон-коворкинг БГУ", "Минск, ул. Ленинградская, 16", 53.893500, 27.552100, 60))
-            conn.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", ("ev-campusmeet-2026", "campusmeet-2026", "CampusMeet: AI & Web", "meetup", "registration_open", "ven-bsu-01", "usr-maxim-003", "2026-11-05T14:00:00Z", "2026-11-05T18:00:00Z", 2, True, 1))
-            conn.execute("INSERT INTO event_staff VALUES(?,?,?)", ("ev-campusmeet-2026", "usr-daria-002", "volunteer"))
+        if fresh:
+            with self.transaction(True) as conn:
+                for uid, name, role, alias in USERS:
+                    conn.execute("INSERT INTO users(id,email,password_hash,full_name,role) VALUES(?,?,?,?,?)", (uid, alias + "@example.invalid", "!demo-disabled", name, role))
+                conn.execute("INSERT INTO venues VALUES(?,?,?,?,?,?)", ("ven-bsu-01", "ФПМИ БГУ, ауд. 512", "Минск, пр-т Независимости, 4", 53.893009, 27.546879, 100))
+                conn.execute("INSERT INTO venues VALUES(?,?,?,?,?,?)", ("ven-bsu-02", "ФПМИ БГУ, ауд. 609", "Минск, ул. Ульяновская, 8", 53.891240, 27.558310, 45))
+                conn.execute("INSERT INTO venues VALUES(?,?,?,?,?,?)", ("ven-bsu-03", "Хакатон-коворкинг БГУ", "Минск, ул. Ленинградская, 16", 53.893500, 27.552100, 60))
+                conn.execute(EVENT_INSERT, ("ev-campusmeet-2026", "campusmeet-2026", "CampusMeet: AI & Web", "meetup", "registration_open", "ven-bsu-01", "usr-maxim-003", "2026-11-05T14:00:00Z", "2026-11-05T18:00:00Z", 2, True, 1))
+                conn.execute("INSERT INTO event_staff VALUES(?,?,?)", ("ev-campusmeet-2026", "usr-daria-002", "volunteer"))
+        self.migrate()
 
     def seed_demo_events(self):
         with self.transaction(True) as conn:
@@ -81,13 +88,16 @@ class Store:
             for ev in demo_events:
                 existing = conn.execute("SELECT id FROM events WHERE id=?", (ev[0],)).fetchone()
                 if not existing:
-                    conn.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", ev)
+                    conn.execute(EVENT_INSERT, ev)
                     conn.execute("INSERT OR IGNORE INTO event_staff VALUES(?,?,?)", (ev[0], "usr-daria-002", "volunteer"))
+        self.seed_catalogue()
 
     @staticmethod
     def get(conn, table, identifier):
-        # table is always a source-code constant, never supplied by an API caller.
-        row = conn.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
+        # Table name comes from a fixed allow-list (never from an API caller); the value is a bound parameter.
+        if table not in TABLES:
+            raise ValueError("unknown table")
+        row = conn.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         if row is None:
             raise Problem(404, "NOT_FOUND", "Объект не найден")
         return dict(row)
@@ -100,7 +110,9 @@ class Store:
             return {k: row[k] for k in ("id", "full_name", "role")}
 
     def actor(self, token):
-        if token not in TOKENS:
+        if token.startswith("eyJ") and token.count(".") == 2:
+            return self.actor_from_jwt(token)
+        if token not in TOKENS or os.getenv("CAMPUSMEET_ALLOW_DEMO_TOKENS", "1") == "0":
             raise Problem(401, "INVALID_TOKEN", "Используйте демонстрационный Bearer-токен из README")
         return self.user(TOKENS[token])
 
@@ -159,10 +171,11 @@ class Store:
                 if expected != f'"{old["version"]}"':
                     raise Problem(412, "VERSION_CONFLICT", "Повторно загрузите мероприятие")
                 fields = ["title", "slug", "event_type", "status", "venue_id", "start_time", "end_time", "capacity_limit", "waitlist_enabled"]
-                conn.execute("UPDATE events SET " + ",".join(f"{key}=?" for key in fields) + ",version=version+1 WHERE id=?", [data[key] for key in fields] + [event_id])
+                conn.execute("UPDATE events SET title=?, slug=?, event_type=?, status=?, venue_id=?, start_time=?, end_time=?, capacity_limit=?, "
+                             "waitlist_enabled=?, version=version+1 WHERE id=?", [data[key] for key in fields] + [event_id])
             else:
                 event_id = new_id("ev")
-                conn.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (event_id, data["slug"], data["title"], data["event_type"], data["status"], data["venue_id"], actor["id"], data["start_time"], data["end_time"], data["capacity_limit"], data["waitlist_enabled"], 1))
+                conn.execute(EVENT_INSERT, (event_id, data["slug"], data["title"], data["event_type"], data["status"], data["venue_id"], actor["id"], data["start_time"], data["end_time"], data["capacity_limit"], data["waitlist_enabled"], 1))
             return self.event_view(conn, self.get(conn, "events", event_id))
 
     def delete_event(self, actor, event_id):
@@ -257,7 +270,8 @@ class Store:
                 raise Problem(404, "TICKET_NOT_FOUND", "Билет или криптографический код не найден")
             verdict = "GRANTED" if ticket["status"] == "registered" else "DENIED_ALREADY_USED" if ticket["status"] == "checked_in" else "DENIED_INVALID_STATUS"
             record = {"id": new_id("chk"), "event_id": event_id, "ticket_id": ticket["id"], "scanned_by_volunteer_id": actor["id"], "client_scan_id": scan_id, "verdict": verdict, "verification_mode": "online", "scanned_at": now()}
-            conn.execute("INSERT INTO check_in_logs(" + ",".join(record) + ") VALUES(" + ",".join("?" for _ in record) + ")", list(record.values()))
+            conn.execute("INSERT INTO check_in_logs(id,event_id,ticket_id,scanned_by_volunteer_id,client_scan_id,verdict,verification_mode,scanned_at) "
+                         "VALUES(?,?,?,?,?,?,?,?)", list(record.values()))
             if verdict == "GRANTED":
                 conn.execute("UPDATE tickets SET status='checked_in' WHERE id=?", (ticket["id"],))
         if verdict != "GRANTED":
