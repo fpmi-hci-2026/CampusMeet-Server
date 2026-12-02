@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .crypto import sign_ticket, verify_ticket_signature
-from .services import Lab8Services
+from .services import Lab8Services, like_pattern
 from .validation import Problem
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,7 +145,7 @@ class Store(Lab8Services):
 
     def events(self, q="", status="", event_type=""):
         with self.transaction() as conn:
-            rows = conn.execute("SELECT * FROM events WHERE status != 'draft' AND title LIKE ? AND (?='' OR status=?) AND (?='' OR event_type=?) ORDER BY start_time,id", ("%" + q + "%", status, status, event_type, event_type)).fetchall()
+            rows = conn.execute("SELECT * FROM events WHERE status != 'draft' AND title LIKE ? ESCAPE '\\' AND (?='' OR status=?) AND (?='' OR event_type=?) ORDER BY start_time,id", (like_pattern(q), status, status, event_type, event_type)).fetchall()
             return [self.event_view(conn, dict(row)) for row in rows]
 
     def event(self, event_id, actor=None):
