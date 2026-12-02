@@ -64,3 +64,28 @@ def test_bug05_zero_length_programme_item_message(client):
     res = client.put(API + f"/events/{event['id']}/schedule", json={"items": [item]}, headers=MAXIM)
     assert res.status_code == 422
     assert res.json()["message"] == "«Открытие»: окончание должно быть позже начала"
+
+
+# BUG-10: deleting a draft that has a programme or tickets crashed with 500 (FOREIGN KEY constraint failed).
+def test_bug10_draft_with_programme_is_deleted_together_with_it(client):
+    event = create_event(client, "Черновик с программой", "draft-with-programme")
+    item = {"title": "Открытие", "room": "512", "start_time": event["start_time"], "end_time": event["end_time"]}
+    assert client.put(API + f"/events/{event['id']}/schedule", json={"items": [item]}, headers=MAXIM).status_code == 200
+    payload = {**{k: event[k] for k in ("title", "slug", "event_type", "venue_id", "start_time", "end_time", "capacity_limit")}, "status": "draft"}
+    assert client.put(API + f"/events/{event['id']}", json=payload, headers={**MAXIM, "If-Match": '"1"'}).status_code == 200
+
+    res = client.delete(API + f"/events/{event['id']}", headers=MAXIM)
+    assert res.status_code == 204
+    assert client.get(API + f"/events/{event['id']}/schedule").status_code == 404
+
+
+def test_bug10_draft_with_tickets_is_a_conflict_not_a_crash(client):
+    event = create_event(client, "Черновик с билетами", "draft-with-tickets")
+    reg = client.post(API + f"/events/{event['id']}/registrations", json={"join_waitlist": True}, headers={"Authorization": "Bearer demo-artem"})
+    assert reg.status_code == 201
+    payload = {**{k: event[k] for k in ("title", "slug", "event_type", "venue_id", "start_time", "end_time", "capacity_limit")}, "status": "draft"}
+    assert client.put(API + f"/events/{event['id']}", json=payload, headers={**MAXIM, "If-Match": '"1"'}).status_code == 200
+
+    res = client.delete(API + f"/events/{event['id']}", headers=MAXIM)
+    assert res.status_code == 409
+    assert res.json()["code"] == "HAS_TICKETS"
