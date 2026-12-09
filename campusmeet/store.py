@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .crypto import sign_ticket, verify_ticket_signature
-from .services import Lab8Services
+from .services import Lab8Services, like_pattern
 from .validation import Problem
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,7 +145,7 @@ class Store(Lab8Services):
 
     def events(self, q="", status="", event_type=""):
         with self.transaction() as conn:
-            rows = conn.execute("SELECT * FROM events WHERE status != 'draft' AND title LIKE ? AND (?='' OR status=?) AND (?='' OR event_type=?) ORDER BY start_time,id", ("%" + q + "%", status, status, event_type, event_type)).fetchall()
+            rows = conn.execute("SELECT * FROM events WHERE status != 'draft' AND title LIKE ? ESCAPE '\\' AND (?='' OR status=?) AND (?='' OR event_type=?) ORDER BY start_time,id", (like_pattern(q), status, status, event_type, event_type)).fetchall()
             return [self.event_view(conn, dict(row)) for row in rows]
 
     def event(self, event_id, actor=None):
@@ -179,11 +179,24 @@ class Store(Lab8Services):
             return self.event_view(conn, self.get(conn, "events", event_id))
 
     def delete_event(self, actor, event_id):
+        """Delete a draft together with its own programme and staff list (BUG-10).
+
+        Tickets are history of real people: a draft that ever had registrations is not deleted (409),
+        the organizer cancels it instead. Any other dependency also gives 409, never a 500.
+        """
         with self.transaction(True) as conn:
             event = self.event_access(conn, actor, event_id)
             if event["status"] != "draft":
                 raise Problem(409, "NOT_A_DRAFT", "Удалять можно только черновик без зависимостей")
-            conn.execute("DELETE FROM events WHERE id=?", (event_id,))
+            if conn.execute("SELECT 1 FROM tickets WHERE event_id=? LIMIT 1", (event_id,)).fetchone():
+                raise Problem(409, "HAS_TICKETS", "На мероприятие уже записывались — отмените его вместо удаления")
+            conn.execute("DELETE FROM personal_schedule WHERE schedule_item_id IN (SELECT id FROM schedule_items WHERE event_id=?)", (event_id,))
+            conn.execute("DELETE FROM schedule_items WHERE event_id=?", (event_id,))
+            conn.execute("DELETE FROM event_staff WHERE event_id=?", (event_id,))
+            try:
+                conn.execute("DELETE FROM events WHERE id=?", (event_id,))
+            except sqlite3.IntegrityError as exc:
+                raise Problem(409, "HAS_DEPENDENCIES", "У черновика есть связанные данные (заявки, команды, объявления)") from exc
 
     def register(self, actor, event_id, join_waitlist, key):
         operation = "register:" + event_id

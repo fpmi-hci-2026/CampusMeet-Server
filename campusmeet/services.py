@@ -119,6 +119,16 @@ def _uid(prefix):
     return prefix + "-" + uuid.uuid4().hex[:24]
 
 
+def like_pattern(text):
+    """Substring pattern for ``LIKE ? ESCAPE '\\'``: user input is matched literally (BUG-01).
+
+    Without escaping, ``%`` and ``_`` from the search box act as wildcards: "%" returned the whole
+    catalogue and "100%" also matched "1000".
+    """
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + escaped + "%"
+
+
 def _utc(value):
     from datetime import datetime, timezone
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -314,8 +324,8 @@ class Lab8Services:
         sql = "SELECT * FROM events WHERE status != 'draft'"
         params = []
         if q:
-            sql += " AND (title LIKE ? OR description LIKE ? OR tags LIKE ?)"
-            params += ["%" + q + "%"] * 3
+            sql += " AND (title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\')"
+            params += [like_pattern(q)] * 3
         if status:
             sql += " AND status=?"
             params.append(status)
@@ -323,8 +333,8 @@ class Lab8Services:
             sql += " AND event_type=?"
             params.append(event_type)
         if tag:
-            sql += " AND (',' || tags || ',') LIKE ?"
-            params.append("%," + tag + ",%")
+            sql += " AND (',' || tags || ',') LIKE ? ESCAPE '\\'"
+            params.append(like_pattern("," + tag + ","))
         if not include_past:
             sql += " AND end_time > ?"
             params.append(auth.iso(auth.utcnow()))
@@ -441,7 +451,7 @@ class Lab8Services:
             for item in items:
                 start, end = _utc(item["start_time"]), _utc(item["end_time"])
                 if end <= start:
-                    raise Problem(422, "INVALID_INTERVAL", f"«{item['title']}»: окончание раньше начала")
+                    raise Problem(422, "INVALID_INTERVAL", f"«{item['title']}»: окончание должно быть позже начала")
                 if start < event["start_time"] or end > event["end_time"]:
                     raise Problem(422, "OUTSIDE_EVENT", f"«{item['title']}» выходит за рамки мероприятия")
                 normalized.append({**item, "start_time": start, "end_time": end, "id": item.get("id") or _uid("sch")})

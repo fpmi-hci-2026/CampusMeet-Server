@@ -1,9 +1,10 @@
-# CampusMeet-Server CI (Lab 8): quality gate → tests → container build → optional deploy.
+# CampusMeet-Server CI (Lab 9): quality gate → tests (JUnit + coverage) → container build, HTTP smoke and
+# k6 load smoke → optional deploy.
 # The image is built only after static analysis AND tests pass.
 name: Server CI
 on:
   push:
-    branches: [main, develop, lab8]
+    branches: [main, develop, lab8, lab9]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -78,7 +79,7 @@ jobs:
           python scripts/export_openapi_lab8.py
           git diff --exit-code -- api database/schema.sqlite.sql
       - name: Unit + integration tests with coverage
-        run: pytest --cov=campusmeet --cov-report=term-missing --cov-report=xml --cov-fail-under=80 tests/
+        run: pytest --cov=campusmeet --cov-report=term-missing --cov-report=xml --cov-fail-under=80 --junitxml=reports/pytest-junit.xml tests/
       - name: MCP stdio client
         run: python scripts/mcp_client.py --output evidence/mcp-ci-session.json
       - name: MCP Inspector (official CLI)
@@ -96,6 +97,7 @@ jobs:
           path: |
             api/openapi.lab8.json
             coverage.xml
+            reports/pytest-junit.xml
             evidence/mcp-ci-session.json
             evidence/mcp-inspector-ci.txt
 
@@ -115,10 +117,17 @@ jobs:
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/api/v1/health && exit 0; sleep 1; done
           docker logs campusmeet-api; exit 1
       - run: python scripts/smoke_http.py --output evidence/http-ci-session.json
+      - name: k6 load smoke (GET /events at 10 VUs; thresholds fail the job)
+        run: |
+          docker run --rm -i --network host -v "$PWD/evidence:/out" -e BASE_URL=http://127.0.0.1:8000/api/v1 \
+            grafana/k6:2.4.0 run --summary-export /out/k6-ci-summary.json - < tests/load/catalogue-smoke.k6.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: http-smoke-evidence
-          path: evidence/http-ci-session.json
+          path: |
+            evidence/http-ci-session.json
+            evidence/k6-ci-summary.json
       - if: always()
         run: docker rm -f campusmeet-api
 

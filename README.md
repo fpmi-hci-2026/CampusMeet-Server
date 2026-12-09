@@ -1,8 +1,10 @@
 # CampusMeet-Server
 
+[![Server CI](https://github.com/fpmi-hci-2026/CampusMeet-Server/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fpmi-hci-2026/CampusMeet-Server/actions/workflows/ci.yml)
+
 ## Project Name
 
-**CampusMeet / EventHub — серверное приложение, REST API и MCP-сервер.** ПЧМИ, БГУ ФПМИ, 2026–2027. Лабораторные работы №4 (контракт), №7 (FastAPI) и №8 (завершение бекенда, интеграция клиентов, MCP с БД).
+**CampusMeet / EventHub — серверное приложение, REST API и MCP-сервер.** ПЧМИ, БГУ ФПМИ, 2026–2027. Лабораторные работы №4 (контракт), №7 (FastAPI), №8 (завершение бекенда, интеграция клиентов, MCP с БД) и №9 (автоматизированное тестирование).
 
 ## Description
 
@@ -19,7 +21,7 @@ FastAPI-приложение с транзакционным хранилище�
 | Вход на мероприятие | онлайн-чекин, офлайн-манифест для волонтёра, пакетная синхронизация офлайн-сканов |
 | Организатор | мои мероприятия, статистика заполненности и проходов по часам, список участников |
 | ИИ | MCP-сервер (11 tools, 4 resources, 2 prompts) на общей БД; `POST /assistant/chat` — встроенный чат-бот только для чтения |
-| Качество | 76 тестов (pytest/unittest), покрытие 87 %, Ruff, Flake8, Semgrep, pip-audit, SonarCloud* |
+| Качество | 85 тестов (pytest/unittest), покрытие 88 %, Ruff, Flake8, Semgrep, pip-audit, SonarCloud*, k6 smoke |
 
 Ошибки возвращаются как `{status, code, message, detail, errors?}`; ошибки валидации содержат `errors` по полям.
 
@@ -94,7 +96,8 @@ curl -s -X POST localhost:8000/api/v1/events/ev-hackathon-2026/registrations \
 Проверки:
 
 ```bash
-pytest --cov=campusmeet tests/                 # 76 тестов
+pytest --cov=campusmeet tests/                 # 85 тестов, из них tests/test_lab9.py — регрессия BUG-01, BUG-05, BUG-10
+k6 run tests/load/catalogue-smoke.k6.js        # или: docker run --rm -i --network host grafana/k6:2.4.0 run - < tests/load/catalogue-smoke.k6.js
 ruff check campusmeet scripts tests
 python scripts/smoke_http.py --base-url http://127.0.0.1:8000/api/v1   # на свежей БД
 python scripts/mcp_client.py --output evidence/mcp-session.json
@@ -105,7 +108,9 @@ MCP: см. [mcp/README.md](mcp/README.md). Контракт ЛР4, Bruno и Post
 
 ## CI/CD и публикация
 
-[.github/workflows/ci.yml](.github/workflows/ci.yml): `quality` (Ruff, Flake8, Semgrep, pip-audit, SonarCloud при наличии `SONAR_TOKEN`) и `test` (pytest с порогом покрытия 80 %, актуальность контрактов, MCP-клиент, MCP Inspector, схема PostgreSQL + миграция ЛР8) → `build` (Docker-образ и HTTP smoke) → `deploy` на Render из `main`, если задан секрет `RENDER_DEPLOY_HOOK`. Action-ы закреплены по SHA коммитов. [render.yaml](render.yaml) — Blueprint для Render (секрет JWT генерируется платформой).
+[.github/workflows/ci.yml](.github/workflows/ci.yml): `quality` (Ruff, Flake8, Semgrep, pip-audit, SonarCloud при наличии `SONAR_TOKEN`) и `test` (pytest с порогом покрытия 80 % и JUnit XML, актуальность контрактов, MCP-клиент, MCP Inspector, схема PostgreSQL + миграция ЛР8) → `build` (Docker-образ, HTTP smoke, нагрузочный smoke k6 с порогами p95 < 500 мс и ошибками < 1 %) → `deploy` на Render из `main`, если задан секрет `RENDER_DEPLOY_HOOK`. Action-ы закреплены по SHA коммитов. [render.yaml](render.yaml) — Blueprint для Render (секрет JWT генерируется платформой).
+
+ЛР9: UI- и API-автотесты всей системы лежат в CampusMeet-Web (`e2e/`, `docs/testing/`). Сервер исправлен по найденным дефектам: BUG-01 (шаблоны `%` и `_` в поиске), BUG-05 (текст ошибки интервала), BUG-10 (500 при удалении черновика). Результаты k6 — `evidence/k6-smoke.txt`.
 
 ## Sub modules
 

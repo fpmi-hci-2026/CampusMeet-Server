@@ -1,0 +1,50 @@
+# k6 smoke: tests/load/catalogue-smoke.k6.js, 2026-12-02 03:39, API uvicorn (1 worker, SQLite) на MacBook (arm64), k6 в Docker
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{scenario:catalogue}
+    ✓ 'p(95)<500' p(95)=22.53ms
+    ✓ 'p(99)<1000' p(99)=34.05ms
+
+    http_req_duration{scenario:login}
+    ✓ 'p(95)<1500' p(95)=56.94ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 3096    68.747518/s
+    checks_succeeded...: 100.00% 3096 out of 3096
+    checks_failed......: 0.00%   0 out of 3096
+
+    ✓ status 200
+    ✓ has items and total
+    ✓ event 200
+    ✓ has ETag
+    ✓ login 200
+    ✓ access token
+
+    HTTP
+    http_req_duration..............: avg=10.37ms  min=1.13ms  med=6.03ms   p(90)=22.53ms  p(95)=36.66ms  p(99)=55.65ms  max=65.61ms 
+      { expected_response:true }...: avg=10.37ms  min=1.13ms  med=6.03ms   p(90)=22.53ms  p(95)=36.66ms  p(99)=55.65ms  max=65.61ms 
+      { scenario:catalogue }.......: avg=8.28ms   min=1.13ms  med=5.67ms   p(90)=17.53ms  p(95)=22.53ms  p(99)=34.05ms  max=38.49ms 
+      { scenario:login }...........: avg=48.81ms  min=26.85ms med=51.5ms   p(90)=56.34ms  p(95)=56.94ms  p(99)=61.81ms  max=65.61ms 
+    http_req_failed................: 0.00%  0 out of 1550
+    http_reqs......................: 1550   34.418169/s
+
+    EXECUTION
+    iteration_duration.............: avg=473.05ms min=26.97ms med=513.76ms p(90)=537.14ms p(95)=541.14ms p(99)=545.42ms max=551.98ms
+    iterations.....................: 814    18.07509/s
+    vus............................: 2      min=1         max=10
+    vus_max........................: 14     min=14        max=14
+
+    NETWORK
+    data_received..................: 4.0 MB 88 kB/s
+    data_sent......................: 185 kB 4.1 kB/s
+
+
+

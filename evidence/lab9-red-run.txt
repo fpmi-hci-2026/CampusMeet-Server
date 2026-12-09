@@ -1,0 +1,14 @@
+# pytest tests/test_lab9.py до исправления BUG-01 и BUG-05 (2026-12-02 03:19)
+
+FAILED tests/test_lab9.py::test_bug01_wildcards_do_not_match_everything[%] - ...
+FAILED tests/test_lab9.py::test_bug01_wildcards_do_not_match_everything[_] - ...
+FAILED tests/test_lab9.py::test_bug01_wildcards_do_not_match_everything[%%]
+FAILED tests/test_lab9.py::test_bug01_wildcards_do_not_match_everything[_%_]
+FAILED tests/test_lab9.py::test_bug01_percent_and_underscore_are_searched_literally
+FAILED tests/test_lab9.py::test_bug05_zero_length_programme_item_message - As...
+6 failed, 1 passed in 0.29s
+
+# BUG-10, pytest tests/test_lab9.py до исправления (2026-12-02 03:52)
+FAILED tests/test_lab9.py::test_bug10_draft_with_programme_is_deleted_together_with_it - sqlite3.IntegrityError: FOREIGN KEY constraint failed
+FAILED tests/test_lab9.py::test_bug10_draft_with_tickets_is_a_conflict_not_a_crash - sqlite3.IntegrityError: FOREIGN KEY constraint failed
+2 failed, 7 passed
