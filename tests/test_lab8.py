@@ -265,7 +265,10 @@ def test_stats_attendees_and_offline_batch(client):
 def test_assistant_intents(client):
     hack = client.post(API + "/assistant/chat", json={"message": "Найди хакатон"}).json()
     assert hack["intent"] == "search" and all(item["kind"] == "event" for item in hack["items"])
-    assert any(item["id"] == "ev-hackathon-2026" for item in hack["items"])
+    # Seed dates age: compare with the hackathons that are still upcoming today, not a fixed id.
+    upcoming = {e["id"] for e in client.get(API + "/events", params={"event_type": "hackathon", "upcoming": "true"}).json()["items"]}
+    assert {item["id"] for item in hack["items"]} <= upcoming
+    assert bool(hack["items"]) == bool(upcoming)
     seats = client.post(API + "/assistant/chat", json={"message": "Сколько мест на лекции про Expo?"}).json()
     assert seats["intent"] == "capacity" and seats["items"][0]["id"] == "ev-mobile-lecture-2027"
     assert client.post(API + "/assistant/chat", json={"message": "Мои билеты"}).json()["intent"] == "auth_required"
